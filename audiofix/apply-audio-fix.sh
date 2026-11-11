@@ -44,9 +44,30 @@ pkexec bash -c "
     done
 "
 
-# 6. Restart user PipeWire and WirePlumber services
+# 6. Install hardware route volume persistence service
+echo "Installing hardware speaker route volume persistence..."
+pkexec bash -c "
+    install -o root -g root -m 0755 '${SCRIPT_DIR}/t2-audio-hardware-volume.sh' /usr/local/bin/t2-audio-hardware-volume.sh
+    install -d -o root -g root -m 0755 /etc/systemd/user
+    install -o root -g root -m 0644 '${SCRIPT_DIR}/t2-audio-hardware-volume.service' /etc/systemd/user/t2-audio-hardware-volume.service
+"
+systemctl --user daemon-reload
+systemctl --user enable t2-audio-hardware-volume.service
+
+# 7. Restart user PipeWire and WirePlumber services
 echo "Restarting PipeWire and WirePlumber for current user..."
 systemctl --user daemon-reexec
 systemctl --user restart wireplumber pipewire pipewire-pulse
+
+# 8. Un-attenuate hidden raw ALSA hardware speaker route (pin to 100%)
+echo "Pinning hidden raw ALSA hardware speaker route to 100%..."
+sleep 1
+"${SCRIPT_DIR}/t2-audio-hardware-volume.sh" || true
+
+# 9. Ensure GNOME Over-Amplification is enabled (up to 150%)
+if command -v gsettings >/dev/null 2>&1; then
+    echo "Enabling GNOME Over-Amplification (up to 150%)..."
+    gsettings set org.gnome.desktop.sound allow-volume-above-100-percent true || true
+fi
 
 echo "=== Audio DSP setup completed successfully ==="

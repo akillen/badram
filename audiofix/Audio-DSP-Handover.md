@@ -122,6 +122,16 @@ wpctl status
   * The standard 0%–100% range gives precise, smooth control for quiet and moderate listening.
   * Whenever maximum macOS-level acoustic power and loudness are desired, the volume bar can be pushed smoothly between 100% and 150%.
 
+### 4. Hidden Raw Hardware Route & Volume Persistence
+* **Root Cause of Post-Reboot Low Volume:**
+  When `t2-apple-audio-dsp` hides the raw physical speaker node (`hide-parent = true`), the underlying ALSA hardware card route (`[Out] Speaker`) retained an old pre-DSP volume state stored in `~/.local/state/wireplumber/default-routes` (attenuated to `0.074079` / $7.4\%$ amplitude / $-22.6\text{ dB}$).
+  Because the raw sink is hidden from GNOME, the desktop volume slider only scaled the virtual DSP filter, while the underlying physical hardware remained clamped at $-22.6\text{ dB}$ (a $\sim 13.5\times$ drop in output power).
+* **Automated Failsafe Service:**
+  We deployed `t2-audio-hardware-volume.service` (`/usr/local/bin/t2-audio-hardware-volume.sh`), an automated user-level systemd service that starts alongside PipeWire/WirePlumber:
+  1. Inspects the ALSA device route `[Out] Speaker`.
+  2. Ensures all 6 discrete channels are pinned to full scale (`channelVolumes: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]`).
+  3. Guarantees that even across system reboots or WirePlumber state refreshes, the physical hardware route is never attenuated.
+
 ---
 
 ## Reversibility & Rollback

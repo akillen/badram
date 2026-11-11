@@ -1,0 +1,12 @@
+[Unit]
+Description=Ensure Apple T2 hardware speaker route is at 100% volume
+After=wireplumber.service pipewire.service
+Requires=wireplumber.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/t2-audio-hardware-volume.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=default.target

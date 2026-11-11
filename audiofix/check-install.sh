@@ -68,6 +68,26 @@ else
 fi
 
 echo ""
+echo "=== Hardware Route Volume ==="
+speaker_vol=$(python3 -c "
+import subprocess, json
+try:
+    out = subprocess.check_output(['pw-dump'], stderr=subprocess.DEVNULL).decode()
+    card = next((o for o in json.loads(out) if o.get('info', {}).get('props', {}).get('device.nick') == 'Apple T2 Audio'), None)
+    speaker = next((r for r in card.get('info', {}).get('params', {}).get('Route', []) if r.get('name') == '[Out] Speaker'), None)
+    vols = speaker['props']['channelVolumes']
+    print(f'{min(vols):.2f}')
+except Exception:
+    print('unknown')
+")
+if [ "$speaker_vol" = "1.00" ]; then
+    echo "  OK   Raw speaker hardware route volume is 100% (1.00)"
+    OK=$((OK + 1))
+else
+    echo "  WARN Raw speaker hardware route volume is attenuated: ${speaker_vol} (expected 1.00)"
+fi
+
+echo ""
 if [ "$MISSING" -eq 0 ]; then
     echo "All checked files present ($OK items)."
     exit 0

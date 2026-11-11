@@ -18,7 +18,14 @@ pkexec bash -c "
 
     echo 'Removing audio data (FIRs and graphs)...'
     rm -rf /usr/share/t2linux-audio
+
+    echo 'Removing hardware route persistence service...'
+    rm -f /usr/local/bin/t2-audio-hardware-volume.sh
+    rm -f /etc/systemd/user/t2-audio-hardware-volume.service
 "
+
+systemctl --user disable --now t2-audio-hardware-volume.service 2>/dev/null || true
+systemctl --user daemon-reload
 
 echo "Restarting WirePlumber and PipeWire for current user..."
 systemctl --user daemon-reexec
