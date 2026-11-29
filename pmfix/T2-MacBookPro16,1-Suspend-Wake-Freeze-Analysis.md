@@ -60,6 +60,29 @@ Subsequent journal analysis confirmed that S3 `deep` lockups continued on kernel
 * **Unclean Recovery Evidence (Nov 23, Boot `0` at `16:51:42`):** Boot `0` at `16:51:42` recorded `systemd-fsck` journal/dirty-bit recovery and `systemd-journald` rotating unclean `system.journal` and `user-1000.journal`.
 * **Verified Live Sleep State (`2026-11-23` after running `pmfix/apply-s2idle.sh`):** `/sys/power/mem_sleep` is now `[s2idle] deep`, `/etc/systemd/sleep.conf.d/10-s2idle.conf` is installed (`MemorySleepMode=s2idle`), and `mem_sleep_default=s2idle` is persisted in `/etc/default/grub` (backup `/etc/default/grub.bak.20261123_224755`).
 
+### 2026-11-24 `s2idle` Wake Failures & Apport Report (`7.3.4-3-t2-resolute`, `mem_sleep_default=s2idle`)
+
+Testing `s2idle` across two boots eliminated the silent S3 pre-wake deadlock, but both tested `s2idle` wakes failed `amdgpu` SMU resume deterministically:
+
+1. **Boot `-2` (`2026-11-24 01:33:54 EST`):** First `s2idle` wake failed `amdgpu 0000:03:00.0` SMU resume (`SMU: No response msg_reg: 6 resp_reg: 0`, `resume of IP block <smu> failed -62`), followed by an `amdgpu_irq_put` kernel `WARNING` (`01:34:27`) and reboot (`01:34:35`). (By contrast, two earlier S3 `deep` wakes in the same boot at `20:54:38` and `22:46:30` resumed `amdgpu` SMU cleanly.)
+2. **Boot `-1` (`2026-11-24 19:18:48–19:20:40 EST`):**
+   * `pcie-aspm-tune.service` (`/usr/local/sbin/pcie-aspm-tune.sh`) started at `01:36:04`, ran `powertop --auto-tune` at `01:36:16`, and was paused mid-run when the system entered `s2idle` at `01:36:17`.
+   * On `s2idle` wake at `19:18:48` (`Lid opened.`):
+     * **`amdgpu 0000:03:00.0`** again failed SMU resume (`error -62`), then hit `sdma0`/`sdma1`/`gfx_0.0.0` ring timeouts, triggered a kernel `WARNING` at `drivers/gpu/drm/amd/amdgpu/amdgpu_irq.c:670` (`amdgpu_irq_put`, `19:19:11`) during MODE1 reset, and caused GDM `gnome-shell` (`pid 3302`) to abort (`SIGABRT` at `19:19:18`, writing `/var/crash/_usr_bin_gnome-shell.60578.crash`).
+     * **Both Thunderbolt xHCI controllers (`0000:09:00.0`, `0000:7f:00.0`)** died on resume (`Controller not ready at resume -19` / `HC died; cleaning up`).
+     * `pcie-aspm-tune.sh` resumed at `19:18:49` and ran `powertop --time=10 --html=/tmp/aspm-powertop.APQ34R/powertop-after.html`, which segfaulted at `19:18:51` (`signal 11` in `libc.so.6`), writing `/var/crash/_usr_sbin_powertop.0.crash` (and failing `pcie-aspm-tune.service` at line 518).
+   * Required power-button shutdown at `19:20:37–19:20:40`.
+3. **Boot `0` (`19:26:17–19:26:47 EST`):** `update-notifier-crash` / `pkexec` launched `/usr/share/apport/apport-gtk` for `/var/crash/_usr_sbin_powertop.0.crash` (`powertop` 2.15-5: *"diagnose issues with power consumption and management"*), which produced the Ubuntu problem-report prompt mentioning power management.
+
+### 2026-11-29 `s2idle` Lid-Close Wake Failure (Boot `-1`)
+
+A subsequent lid-close `s2idle` cycle failed identically on `amdgpu` SMU resume and left the internal Retina panel dark with backlight on until forced power-off:
+
+1. **`11:47:09–11:47:11`:** `Lid closed.` -> `PM: suspend entry (s2idle)`.
+2. **`15:17:34`:** `Lid opened.` — `t2bce_core`, `t2bce_audio`, and `t2bce_vhci` resumed (Touch Bar lit up), while `amdgpu 0000:03:00.0` failed SMU resume (`SMU: No response msg_reg: 6 resp_reg: 0`, `resume of IP block <smu> failed -62`) and both Thunderbolt xHCI controllers (`0000:09:00.0`, `0000:7f:00.0`) died (`Controller not ready at resume -19`).
+3. **`15:17:37–15:19:03`:** `sdma0`/`sdma1`/`gfx_0.0.0` ring timeouts, `MODE1 reset` (`VRAM is lost due to GPU reset!`), and `Xwayland` / `gnome-shell` `SIGABRT` closing the user session.
+4. **`15:19:04–15:20:08`:** GDM (`org.gnome.Shell@gdm.service`) hit `dce_abm_set_pipe` / `dce_abm_set_level` `REG_WAIT timeout` and `Failed to open gpu '/dev/dri/card2': Timeout was reached`, falling back to `card1` (`i915`). Because Apple GMUX wires the internal Retina `eDP-1` panel exclusively to `card2` (`amdgpu`) and `card1` has no connected outputs, the backlight came on with no video until power-button shutdown at `15:20:05–15:20:08` (followed by `systemd-fsck` journal recovery on `boot 0`).
+
 ---
 
 ## 3. Technical Root Cause
@@ -83,11 +106,11 @@ Subsequent journal analysis confirmed that S3 `deep` lockups continued on kernel
 
 ## 4. Remediation Strategies & Solutions
 
-### Solution 1: Switch from S3 `deep` to `s2idle` (Recommended)
+### Solution 1: Switch from S3 `deep` to `s2idle`
 
 `s2idle` (Suspend-to-Idle / Modern Standby) keeps the kernel running in a shallow idle sleep state without cutting power to the CPU core or PCIe buses. The hardware does not undergo full ACPI S3 link training upon wake.
 
-> **Status Note (`2026-11-23` — Applied Live):** `sudo bash /home/aaronkillen/Development/badram/pmfix/apply-s2idle.sh` has been executed. `/sys/power/mem_sleep` is now `[s2idle] deep`, `/etc/systemd/sleep.conf.d/10-s2idle.conf` is installed (`MemorySleepMode=s2idle`), and `mem_sleep_default=s2idle` is persisted in `/etc/default/grub` (backup `/etc/default/grub.bak.20261123_224755`).
+> **Status Note (`2026-11-24` — Active Live, Failed `amdgpu` SMU Resume on 2/2 Tested Wakes):** `s2idle` remains active in `/etc/default/grub` (`mem_sleep_default=s2idle`, backup `/etc/default/grub.bak.20261123_224755`) and `/etc/systemd/sleep.conf.d/10-s2idle.conf` (`MemorySleepMode=s2idle`). While `s2idle` eliminated the silent S3 pre-wake deadlock, on `MacBookPro16,1` (`7.3.4-3-t2-resolute`) it hit deterministic `amdgpu` SMU `-62` resume failures on both tested wakes (`2026-11-24`). Until `amdgpu` `s2idle` resume is resolved, **Solution 2 (Disable Suspend / Display Blank & Lock)** is the most reliable option.
 
 #### Automated Setup (`pmfix/apply-s2idle.sh`)
 
@@ -141,15 +164,43 @@ bash /home/aaronkillen/Development/badram/pmfix/apply-s2idle.sh --test-grub <tem
 
 If maximum stability and battery preservation when unattended are required, many T2 Linux users disable system-level suspend entirely and rely on screen blanking for day-to-day use, doing a clean shutdown when packing the laptop:
 
+> **Status Note (`2026-11-29` — Active Live):** `pmfix/apply-lid-lock.sh` was applied live on `2026-11-29` (following dry-run verification via `--test-dir`). `/etc/systemd/logind.conf.d/lid-lock.conf` (`HandleLidSwitch=lock`, `HandleLidSwitchExternalPower=lock`, `HandleLidSwitchDocked=ignore`) is now **active live**; `systemd-logind` reloaded cleanly at `17:50:49` without interrupting the active session and was verified via `systemd-analyze cat-config systemd/logind.conf`.
+
 1. **GNOME Power Settings:**
    * Settings $\to$ Power $\to$ **Automatic Suspend: Off**.
-2. **Lid Switch Behavior (`/etc/systemd/logind.conf` or drop-in `/etc/systemd/logind.conf.d/lid-lock.conf`):**
-   ```ini
-   [Login]
-   HandleLidSwitch=lock
-   HandleLidSwitchExternalPower=lock
+2. **Automated Setup (`pmfix/apply-lid-lock.sh`):**
+   Run the idempotent setup script with `sudo`:
+   ```bash
+   sudo bash /home/aaronkillen/Development/badram/pmfix/apply-lid-lock.sh
    ```
-   Apply with: `sudo systemctl restart systemd-logind`
+   For a non-root dry run against an isolated directory (skips `systemctl reload` and live checks):
+   ```bash
+   bash /home/aaronkillen/Development/badram/pmfix/apply-lid-lock.sh --test-dir <temp-dir>
+   ```
+   **What `apply-lid-lock.sh` configures and verifies:**
+   * Installs `/etc/systemd/logind.conf.d/lid-lock.conf` (`0644`, backing up any pre-existing file) with:
+     ```ini
+     [Login]
+     HandleLidSwitch=lock
+     HandleLidSwitchExternalPower=lock
+     HandleLidSwitchDocked=ignore
+     ```
+   * Applies the change non-disruptively via `systemctl reload systemd-logind` (`systemd-logind.service` uses `Type=notify-reload` / `SIGHUP`, so reloading applies the drop-in without disrupting active Wayland/GNOME sessions, unlike `restart`).
+   * Verifies file mode/contents and checks `systemd-analyze cat-config systemd/logind.conf` and `systemctl status systemd-logind`.
+3. **Manual equivalent steps (reference):**
+   * Create `/etc/systemd/logind.conf.d/lid-lock.conf` with the `[Login]` block above (`HandleLidSwitch=lock`, `HandleLidSwitchExternalPower=lock`, `HandleLidSwitchDocked=ignore`).
+   * Reload without restarting active sessions:
+     ```bash
+     sudo systemctl reload systemd-logind
+     ```
+
+#### Rollback / Reversion (Solution 2)
+
+```bash
+sudo bash /home/aaronkillen/Development/badram/pmfix/apply-lid-lock.sh --revert
+```
+
+This backs up and removes `/etc/systemd/logind.conf.d/lid-lock.conf`, then runs `systemctl reload systemd-logind` so default lid-switch behavior is restored without restarting active graphical sessions.
 
 ---
 

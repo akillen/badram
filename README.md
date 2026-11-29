@@ -31,6 +31,7 @@ This repository maintains the scripts, documentation, and operational logs for r
 * **Setup Scripts:**
   * [`pmfix/apply-t2-pm-fix.sh`](pmfix/apply-t2-pm-fix.sh) — Enforces `power/control="on"` on Apple T2 virtual USB devices (`05ac:*`) via TLP, udev, and `pcie-aspm-tune.sh`.
   * [`pmfix/apply-s2idle.sh`](pmfix/apply-s2idle.sh) — Switches sleep mode from ACPI S3 (`deep`) to `s2idle` across `/sys/power/mem_sleep`, `/etc/systemd/sleep.conf.d/10-s2idle.conf`, and `/etc/default/grub` while preserving BadRAM `memmap` escapes and high-DPI GRUB settings.
+  * [`pmfix/apply-lid-lock.sh`](pmfix/apply-lid-lock.sh) — Configures `/etc/systemd/logind.conf.d/lid-lock.conf` (`HandleLidSwitch=lock`, `HandleLidSwitchExternalPower=lock`, `HandleLidSwitchDocked=ignore`) and reloads `systemd-logind` non-disruptively (`Type=notify-reload`), with `--revert` rollback and `--test-dir` dry-run support.
 * **Summary:**
   * Addresses intermittent keyboard, trackpad, and Touch Bar unresponsiveness while system power buttons and OS remain alive.
   * Root cause was aggressive USB autosuspend (`control=auto`, 2000 ms timeout) triggered by TLP and `powertop --auto-tune` against Apple T2 virtual USB devices (`05ac:*` on Bus 007).
