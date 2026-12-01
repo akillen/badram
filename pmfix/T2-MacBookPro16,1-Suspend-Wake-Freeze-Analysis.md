@@ -83,6 +83,15 @@ A subsequent lid-close `s2idle` cycle failed identically on `amdgpu` SMU resume 
 3. **`15:17:37–15:19:03`:** `sdma0`/`sdma1`/`gfx_0.0.0` ring timeouts, `MODE1 reset` (`VRAM is lost due to GPU reset!`), and `Xwayland` / `gnome-shell` `SIGABRT` closing the user session.
 4. **`15:19:04–15:20:08`:** GDM (`org.gnome.Shell@gdm.service`) hit `dce_abm_set_pipe` / `dce_abm_set_level` `REG_WAIT timeout` and `Failed to open gpu '/dev/dri/card2': Timeout was reached`, falling back to `card1` (`i915`). Because Apple GMUX wires the internal Retina `eDP-1` panel exclusively to `card2` (`amdgpu`) and `card1` has no connected outputs, the backlight came on with no video until power-button shutdown at `15:20:05–15:20:08` (followed by `systemd-fsck` journal recovery on `boot 0`).
 
+### 2026-11-30 `s2idle` Battery-Idle Suspend Wake Failure (Boot `-1`)
+
+A subsequent `s2idle` failure occurred on battery idle despite `lid-lock.conf` blocking lid-triggered suspend:
+
+1. **`lid-lock.conf` worked as intended:** Closing the lid did **not** trigger a `systemd-logind` suspend.
+2. **`12:09:46` -> `12:24:47`:** Because the `2026-11-29` `gsettings` update had been canceled, GNOME `gsd-power` still had `sleep-inactive-battery-type='suspend'` and `sleep-inactive-battery-timeout=900`. After switching to battery power at `12:09:46`, GNOME triggered `s2idle` suspend 15m01s later at `12:24:47` (`PM: suspend entry (s2idle)`).
+3. **`19:12:21–19:14:50`:** On wake at `19:12:21`, the system hit the same deterministic `s2idle` failure: `amdgpu 0000:03:00.0` SMU resume failed (`-62`) and both Thunderbolt xHCI controllers (`0000:09:00.0`, `0000:7f:00.0`) died (`-19`), followed by `sdma0`/`sdma1` ring timeouts, `gnome-shell` `SIGABRT` (`19:13:44`), GDM `MODE1 reset` (`19:14:15`), power-button shutdown (`19:14:26`), and `systemd-fsck` journal recovery / rotated `system.journal` on `boot 0` (`19:14:50`).
+4. **Resolution (`2026-11-30`):** Applied and verified live `sleep-inactive-battery-type='nothing'` and `sleep-inactive-battery-timeout=0` via `gsettings` (see Solution 2 below).
+
 ---
 
 ## 3. Technical Root Cause
@@ -101,6 +110,10 @@ A subsequent lid-close `s2idle` cycle failed identically on `amdgpu` SMU resume 
    If the AMD dGPU or T2 PCIe bus fails to renegotiate before the ACPI low-level resume handoff completes, the CPU hangs before waking non-boot CPUs or unfreezing the console. The screen stays powered off, kernel printk cannot write to disk, and the machine sits in a hard deadlock.
 4. **ASPM / Runtime PM Compounding Factors:**
    The active `pcie-aspm-tune.service` (`powertop --auto-tune`) alters PCIe Link Control ASPM registers across system buses at boot. While Broadcom Wi-Fi endpoints have pre-suspend disable hooks, aggressive link power states on root ports or PCIe switches increase link retraining failure rates coming out of low-power states.
+5. **Why `s2idle` Deterministically Fails `amdgpu` & Thunderbolt on `MacBookPro16,1` (2026-11-29 Disassembly & Telemetry Audit):**
+   * **`amdgpu.ko` skips `MODE1 reset` in `s2idle`:** Disassembly of `/lib/modules/7.3.4-3-t2-resolute/kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko` shows `amdgpu_pmops_suspend_noirq` calls `amdgpu_acpi_should_gpu_reset()`, which checks `pm_suspend_target_state != PM_SUSPEND_TO_IDLE`. In S3 `deep`, `amdgpu` runs `MODE1 reset` on suspend and the platform power-cycles/re-initializes the GPU; in `s2idle`, `amdgpu` skips `MODE1 reset`, leaving the Navi 14 SMU wedged (`-62`) until a later `drm_sched_job_timedout` `MODE1 reset` recovers SMU (after VRAM loss and desktop crash).
+   * **No ACPI `LPS0` / `S0ix` firmware support:** Boot logs report `ACPI: PM: (supports S0 S3 S4 S5)` only (no `LPS0`/`S0ix` setup, no `_PR*` power resources on those PCIe bridges, and `amdgpu` `Runtime PM not available`).
+   * **Thunderbolt xHCI `-19` & `pcie-aspm-tune.sh` gap:** While `pmfix/pcie-aspm-tune.sh` protects Apple (`0x106b`) and AMD (`0x1002`) chains, it forces `L0s+L1`/`L1` ASPM and leaves `power/control=auto` (`D3hot`) across Intel Titan Ridge Thunderbolt bridges/controllers (`00:01.1`, `00:01.2`, `06..09`, `7c..7f`), and `pcie-aspm-suspend-guard.sh` only guards Broadcom Wi-Fi (`05:00.0`, `00:1c.0`). In S3 `deep`, Thunderbolt recovered via `USBSTS 0x401, Reinit`; in `s2idle`, both controllers died with `-19` (`-ENODEV`) on 4/4 tested wakes (`2026-11-24` x2, `2026-11-29`, `2026-11-30`).
 
 ---
 
@@ -167,7 +180,11 @@ If maximum stability and battery preservation when unattended are required, many
 > **Status Note (`2026-11-29` — Active Live):** `pmfix/apply-lid-lock.sh` was applied live on `2026-11-29` (following dry-run verification via `--test-dir`). `/etc/systemd/logind.conf.d/lid-lock.conf` (`HandleLidSwitch=lock`, `HandleLidSwitchExternalPower=lock`, `HandleLidSwitchDocked=ignore`) is now **active live**; `systemd-logind` reloaded cleanly at `17:50:49` without interrupting the active session and was verified via `systemd-analyze cat-config systemd/logind.conf`.
 
 1. **GNOME Power Settings:**
-   * Settings $\to$ Power $\to$ **Automatic Suspend: Off**.
+   * Settings $\to$ Power $\to$ **Automatic Suspend: Off**, or apply directly via `gsettings` (applied and verified live on `2026-11-30` with `sleep-inactive-battery-type='nothing'` and `sleep-inactive-battery-timeout=0`):
+     ```bash
+     gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-type 'nothing'
+     gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-timeout 0
+     ```
 2. **Automated Setup (`pmfix/apply-lid-lock.sh`):**
    Run the idempotent setup script with `sudo`:
    ```bash
@@ -198,9 +215,11 @@ If maximum stability and battery preservation when unattended are required, many
 
 ```bash
 sudo bash /home/aaronkillen/Development/badram/pmfix/apply-lid-lock.sh --revert
+gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-type 'suspend'
+gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-timeout 900
 ```
 
-This backs up and removes `/etc/systemd/logind.conf.d/lid-lock.conf`, then runs `systemctl reload systemd-logind` so default lid-switch behavior is restored without restarting active graphical sessions.
+This backs up and removes `/etc/systemd/logind.conf.d/lid-lock.conf`, runs `systemctl reload systemd-logind` so default lid-switch behavior is restored without restarting active graphical sessions, and restores GNOME's default 15-minute battery-idle suspend policy.
 
 ---
 
