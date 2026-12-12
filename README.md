@@ -63,7 +63,11 @@ This repository maintains the scripts, documentation, and operational logs for r
   * Details how the kernel metapackage `linux-t2` is pinned via `apt-mark hold` to keep kernel updates manual and predictable while allowing general system updates.
   * Includes operational cheat sheets for inspecting holds, manual upgrades, unholding, and emergency GRUB rollback.
 
-### 6. Utility Scripts
+### 6. [`keyfix/`](keyfix/) — Mac-like Keyboard Mappings (keyd)
+* **Documentation:** [`keyfix/keyd-mac-keys.md`](keyfix/keyd-mac-keys.md); config copy [`keyfix/default.conf`](keyfix/default.conf) (live: `/etc/keyd/default.conf`).
+* **Summary:** Swaps Ctrl/Cmd and adds Mac-style cursor, tab and app-switch bindings. Ubuntu installs the binary as `keyd.rvaiya`, not `keyd`.
+
+### 7. Utility Scripts
 * **[`battery-limit`](battery-limit)** — Script to detect and configure charge stop thresholds under `/sys/class/power_supply/`.
 * **[`fix-t2-usb-pm.sh`](fix-t2-usb-pm.sh)** — Top-level runner for `pmfix/apply-t2-pm-fix.sh`.
 * **[`fix-t2-audio.sh`](fix-t2-audio.sh)** — Top-level runner for `audiofix/apply-audio-fix.sh`.
