@@ -26,6 +26,10 @@ sudo keyd.rvaiya reload        # after any config edit
 | Cmd+Tab, then hold Cmd, press ` | Previous application |
 | Cmd+Shift+[ / ] | Previous / next tab (Ctrl+Shift+Tab / Ctrl+Tab) |
 | Option+Left / Right | Word left / right (Ctrl+Left/Right) |
+| Physical Ctrl + K/A/E/U/W/C/D/R/L/B/F/N/P | Real Ctrl+key (macOS-style emacs/readline/TUI keys) via `[meta]` section |
+
+## Ctrl Passthrough (added 2026-12-11)
+The Ctrl/Cmd swap moves every Ctrl-based binding to the Cmd key, unlike macOS where Ctrl keeps emacs/terminal bindings (e.g. Ctrl+K in agent UIs). Physical Ctrl maps to the `meta` layer, so a `[meta]` section in `default.conf` re-emits real Ctrl+key for a chosen set of keys. Add more keys there as needed (`x = C-x`). Verified working by user. Tradeoff: those keys can no longer be used as Super+key GNOME shortcuts.
 
 ## Test Checklist
 1. Cmd+C / V / X / A / Z / S in a text editor and browser.
