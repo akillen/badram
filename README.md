@@ -28,6 +28,7 @@ This repository maintains the scripts, documentation, and operational logs for r
 * **Documentation:**
   * [`pmfix/T2-MacBook-Pro-Input-Freezes-USB-PM-Handover.md`](pmfix/T2-MacBook-Pro-Input-Freezes-USB-PM-Handover.md)
   * [`pmfix/T2-MacBookPro16,1-Suspend-Wake-Freeze-Analysis.md`](pmfix/T2-MacBookPro16,1-Suspend-Wake-Freeze-Analysis.md)
+  * [`docs/plans/suspend-wake-experiment-backlog.md`](docs/plans/suspend-wake-experiment-backlog.md) — Deferred S3 (`deep`) vs. `s2idle` experimentation plan and global `AllowSuspend=no` hardening backlog.
 * **Setup Scripts:**
   * [`pmfix/apply-t2-pm-fix.sh`](pmfix/apply-t2-pm-fix.sh) — Enforces `power/control="on"` on Apple T2 virtual USB devices (`05ac:*`) via TLP, udev, and `pcie-aspm-tune.sh`.
   * [`pmfix/apply-s2idle.sh`](pmfix/apply-s2idle.sh) — Switches sleep mode from ACPI S3 (`deep`) to `s2idle` across `/sys/power/mem_sleep`, `/etc/systemd/sleep.conf.d/10-s2idle.conf`, and `/etc/default/grub` while preserving BadRAM `memmap` escapes and high-DPI GRUB settings.

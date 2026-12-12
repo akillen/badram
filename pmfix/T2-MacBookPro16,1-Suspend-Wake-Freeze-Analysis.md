@@ -241,6 +241,8 @@ If wake stability issues persist under `s2idle`:
   ```
 * Verify if un-tuned PCIe link states eliminate bus dropouts during wake transitions.
 
+> **Deferred Experimentation Backlog (`2026-12-11`):** For the structured next-step experimentation checklist—covering **Track A** (ACPI S3 `deep` isolation without `pcie-aspm-tune.service` / Thunderbolt ASPM), **Track B** (future `linux-t2` kernel re-evaluation), and **Track C** (global `AllowSuspend=no` hardening and `UPower` `CriticalPowerAction` alignment)—see [`../docs/plans/suspend-wake-experiment-backlog.md`](../docs/plans/suspend-wake-experiment-backlog.md).
+
 ---
 
 ## 5. Quick Verification Commands
