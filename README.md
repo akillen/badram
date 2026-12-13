@@ -31,6 +31,7 @@ This repository maintains the scripts, documentation, and operational logs for r
   * [`docs/plans/suspend-wake-experiment-backlog.md`](docs/plans/suspend-wake-experiment-backlog.md) — Deferred S3 (`deep`) vs. `s2idle` experimentation plan and global `AllowSuspend=no` hardening backlog.
 * **Setup Scripts:**
   * [`pmfix/apply-t2-pm-fix.sh`](pmfix/apply-t2-pm-fix.sh) — Enforces `power/control="on"` on Apple T2 virtual USB devices (`05ac:*`) via TLP, udev, and `pcie-aspm-tune.sh`.
+  * [`pmfix/rebind-trackpad.sh`](pmfix/rebind-trackpad.sh) — Non-persistent runtime fix: unbinds/rebinds the `usbhid` interfaces of the T2 Internal Keyboard/Trackpad (`05ac:0340`) when the trackpad registers taps but not pointer motion. See [`pmfix/Trackpad-Motion-Loss-Incident.md`](pmfix/Trackpad-Motion-Loss-Incident.md).
   * [`pmfix/apply-s2idle.sh`](pmfix/apply-s2idle.sh) — Switches sleep mode from ACPI S3 (`deep`) to `s2idle` across `/sys/power/mem_sleep`, `/etc/systemd/sleep.conf.d/10-s2idle.conf`, and `/etc/default/grub` while preserving BadRAM `memmap` escapes and high-DPI GRUB settings.
   * [`pmfix/apply-lid-lock.sh`](pmfix/apply-lid-lock.sh) — Configures `/etc/systemd/logind.conf.d/lid-lock.conf` (`HandleLidSwitch=lock`, `HandleLidSwitchExternalPower=lock`, `HandleLidSwitchDocked=ignore`) and reloads `systemd-logind` non-disruptively (`Type=notify-reload`), with `--revert` rollback and `--test-dir` dry-run support.
 * **Summary:**
