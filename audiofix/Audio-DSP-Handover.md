@@ -149,3 +149,40 @@ What `revert-audio-fix.sh` does:
 3. Deletes `/usr/share/t2linux-audio`.
 4. Restarts `wireplumber`, `pipewire`, and `pipewire-pulse` for the current user.
 5. Instantly restores stock raw ALSA/PipeWire routing without requiring a reboot.
+
+---
+
+## Bluetooth headset has no mic (WH-1000XM4) — 2026-12-14
+
+**Symptom:** In Google Meet the headset had no mic and no audio; reconnecting repeated it. GNOME Sound settings listed only A2DP profiles (LDAC/AAC/SBC). `wpctl status` showed no Bluetooth source, and the default source pointed at a dead `bluez_input.*` node.
+
+**Cause:** The HFP (call) transport failed at 20:03 (`Failure in Bluetooth audio transport .../fd110`; BlueZ `Hands-Free Voice gateway: getpeername: Transport endpoint is not connected`) during the A2DP-to-HFP switch. Reconnects then came up A2DP-only (LDAC, no mic). The `headset-head-unit` and `headset-head-unit-cvsd` profiles were still available on the card; GNOME's panel just didn't show them.
+
+**Fix / workaround:** `audiofix/bt-headset-mode call` (manually: `wpctl set-profile <card-id> 196865`). Worked immediately.
+
+```bash
+audiofix/bt-headset-mode status        # card, active + available profiles
+audiofix/bt-headset-mode call          # mic on (mSBC, falls back to CVSD)
+audiofix/bt-headset-mode music         # back to A2DP/LDAC playback
+audiofix/bt-headset-mode fix           # disconnect/reconnect, then call mode
+audiofix/bt-headset-mode call "name"   # another headset, by name substring
+```
+
+**Notes:** The card ID changes on reconnect, so the script looks it up by name. Profile indices come from `pw-dump`. Nothing persistent is changed, and `music` restores playback. If the call profile fails again, watch `journalctl -f | grep -iE "bluez|sco"`.
+
+**Troubleshooting log (how it was diagnosed):**
+
+| Step | Command | Finding |
+| :--- | :--- | :--- |
+| 1. Find the failure | `journalctl --since "<time>" \| grep -iE "bluez\|wireplumber\|pipewire\|sco\|hfp"` | 20:03:11 both `bluez_input_internal` and `bluez_output_internal` nodes went `running -> error`; 20:08:41 A2DP `terminated unexpectedly`; 20:09:31 `avdtp Start: Connection timed out (110)`; 21:23 clean A2DP reconnect. |
+| 2. Check profiles offered | `pw-dump <card-id>` (EnumProfile) | `headset-head-unit` (196865) and `headset-head-unit-cvsd` (196864) available; active was `a2dp-sink` (LDAC). |
+| 3. Check headset and host support HFP | `busctl --system get-property org.bluez <dev> org.bluez.Device1 UUIDs`; `bluetoothctl show` | Headset advertises Handsfree (`111e`); host has Handsfree Audio Gateway (`111f`). BlueZ native backend, no ofono/hsphfpd needed. |
+| 4. Check for config blocking it | `/etc/wireplumber/wireplumber.conf.d/50-t2-audio.conf`, `~/.config/wireplumber` | Only ALSA rules; no Bluetooth role overrides. Packages current (PipeWire 1.6.2, WirePlumber 0.5.13, BlueZ 5.85). |
+| 5. Check routing | `wpctl status` | Sources empty; default source was the dead `bluez_input.*` loopback. Default sink/source both pinned to the headset. |
+| 6. Fix | `wpctl set-profile <card-id> 196865` | Mic source appeared and worked. |
+
+**Unrelated log noise (ignore):** `input-remapper ... autoload before set_config_dir` and `dbus Rejected send message` from WirePlumber.
+
+**Tool quirks:** `pactl` is not installed (use `wpctl`/`pw-dump`). `bluetoothctl info` can abort with a dbus assertion in non-interactive shells. Commands run from sandboxed/non-session shells cannot reach PipeWire (needs the user session environment).
+
+**Rollback:** None needed. The profile switch is not persistent across the Bluetooth card's own saved state beyond WirePlumber's remembered profile. Run `audiofix/bt-headset-mode music` to return to LDAC playback.

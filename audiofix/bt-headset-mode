@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# bt-headset-mode — switch a Bluetooth headset between call (mic) and music (A2DP) profiles.
+# Usage: bt-headset-mode [call|music|status|fix] [name-filter]
+#   call    -> headset-head-unit (mSBC), falls back to headset-head-unit-cvsd  (mic works)
+#   music   -> best A2DP profile (a2dp-sink, e.g. LDAC)                        (no mic)
+#   status  -> show card, active profile and available profiles
+#   fix     -> reconnect device, then switch to call mode (use if call profile fails)
+# name-filter defaults to "WH-1000XM4". Needs pw-dump, wpctl, python3 (all stock here).
+# Rollback: nothing persistent is changed; `bt-headset-mode music` restores playback.
+set -euo pipefail
+
+action="${1:-status}"
+filter="${2:-WH-1000XM4}"
+
+info() {  # prints: card_id|address|active_profile|name:index,name:index,...
+  pw-dump | FILTER="$filter" python3 -c '
+import json, os, sys
+f = os.environ["FILTER"].lower()
+for o in json.load(sys.stdin):
+    p = o.get("info", {}).get("props", {})
+    if p.get("device.api") == "bluez5" and f in (p.get("device.description","") + p.get("device.nick","") + p.get("device.alias","")).lower():
+        pr = o["info"]["params"]
+        act = (pr.get("Profile") or [{}])[0].get("name", "?")
+        avail = ",".join("%s:%s" % (x["name"], x["index"]) for x in pr.get("EnumProfile", []) if x.get("available") != "no")
+        print("%s|%s|%s|%s" % (o["id"], p.get("api.bluez5.address", ""), act, avail))
+        break
+'
+}
+
+line="$(info || true)"
+if [[ -z "$line" ]]; then
+  echo "No connected Bluetooth card matching '$filter' (is it connected?)" >&2
+  exit 1
+fi
+IFS='|' read -r id addr active avail <<<"$line"
+
+idx_of() { tr ',' '\n' <<<"$avail" | awk -F: -v n="$1" '$1==n {print $2}'; }
+
+set_profile() {
+  local i
+  for name in "$@"; do
+    i="$(idx_of "$name")"
+    if [[ -n "$i" ]]; then
+      wpctl set-profile "$id" "$i"
+      echo "Set $filter ($id) -> $name"
+      return 0
+    fi
+  done
+  echo "None of these profiles available: $*" >&2
+  return 1
+}
+
+case "$action" in
+  status)
+    echo "Card: $id ($addr)"; echo "Active: $active"; echo "Available: ${avail//,/ }"
+    ;;
+  call)  set_profile headset-head-unit headset-head-unit-cvsd ;;
+  music) set_profile a2dp-sink a2dp-sink-aac a2dp-sink-sbc_xq a2dp-sink-sbc ;;
+  fix)
+    echo "Reconnecting $addr ..."
+    bluetoothctl disconnect "$addr" >/dev/null || true
+    sleep 3
+    bluetoothctl connect "$addr" >/dev/null
+    sleep 6
+    exec "$0" call "$filter"
+    ;;
+  *) echo "Usage: $0 [call|music|status|fix] [name-filter]" >&2; exit 2 ;;
+esac

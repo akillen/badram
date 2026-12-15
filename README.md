@@ -44,6 +44,7 @@ This repository maintains the scripts, documentation, and operational logs for r
 * **Documentation:** [`audiofix/Audio-DSP-Handover.md`](audiofix/Audio-DSP-Handover.md)
 * **Setup Script:** [`audiofix/apply-audio-fix.sh`](audiofix/apply-audio-fix.sh)
 * **Revert Script:** [`audiofix/revert-audio-fix.sh`](audiofix/revert-audio-fix.sh)
+* **Bluetooth Headset Helper:** [`audiofix/bt-headset-mode`](audiofix/bt-headset-mode) — switch a Bluetooth headset (default WH-1000XM4) between call/mic and A2DP profiles; see the "Bluetooth headset has no mic" section of `Audio-DSP-Handover.md`.
 * **Summary:**
   * Addresses tinny speaker sound, lack of bass, and microphone capture degradation on the 16" MacBook Pro's 6-transducer acoustic array (2 tweeters, 4 force-cancelling woofers, 3 mics).
   * Replaces raw un-equalized multi-channel output with the official T2 Linux `t2-apple-audio-dsp` PipeWire / WirePlumber filter chain.
