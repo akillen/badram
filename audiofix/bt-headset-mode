@@ -5,6 +5,10 @@
 #   music   -> best A2DP profile (a2dp-sink, e.g. LDAC)                        (no mic)
 #   status  -> show card, active profile and available profiles
 #   fix     -> reconnect device, then switch to call mode (use if call profile fails)
+# NOTE: WirePlumber autoswitch normally changes profile by itself when an app opens the mic
+# and returns to A2DP afterwards. Use `call` only as a fallback, and run `music` when done:
+# a manual `call` persists (~/.local/state/wireplumber/default-profile) and keeps the mic
+# open and playback at call quality. The GNOME Sound panel's input meter also holds the mic.
 # name-filter defaults to "WH-1000XM4". Needs pw-dump, wpctl, python3 (all stock here).
 # Rollback: nothing persistent is changed; `bt-headset-mode music` restores playback.
 set -euo pipefail

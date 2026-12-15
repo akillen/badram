@@ -186,3 +186,9 @@ audiofix/bt-headset-mode call "name"   # another headset, by name substring
 **Tool quirks:** `pactl` is not installed (use `wpctl`/`pw-dump`). `bluetoothctl info` can abort with a dbus assertion in non-interactive shells. Commands run from sandboxed/non-session shells cannot reach PipeWire (needs the user session environment).
 
 **Rollback:** None needed. The profile switch is not persistent across the Bluetooth card's own saved state beyond WirePlumber's remembered profile. Run `audiofix/bt-headset-mode music` to return to LDAC playback.
+
+**Follow-up: autoswitch, and why the mic stayed "open" (2026-12-14 21:50):**
+* Normal behaviour: WirePlumber's Bluetooth autoswitch moves the headset to `headset-head-unit` only while an app captures from it (Meet, calls) and returns to A2DP afterwards. The saved entry is in `~/.local/state/wireplumber/bluetooth-autoswitch` (`saved-headset-profile:bluez_card.<MAC>=headset-head-unit`).
+* A manual `bt-headset-mode call` (or `wpctl set-profile`) is persisted in `~/.local/state/wireplumber/default-profile` and left the headset in call mode, so the mic stayed open and playback was low-quality. The GNOME Sound panel's input-level meter also holds a capture stream (`GNOME Settings input_MONO`) while open. Fix: close the panel and run `bt-headset-mode music`.
+* Last week (Dec 7, ~20:00 ET) comparison: connected 19:57-19:58, A2DP up, no transport errors until a normal Hands-Free disconnect at 21:51. This is consistent with a working Meet call, and means today's 20:03 failure was a one-off. The journal does not log profile switches at default verbosity, so the switch itself is inferred.
+* Rule of thumb: use `call` only as a fallback when autoswitch doesn't fire, and run `music` afterwards.
