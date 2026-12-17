@@ -1,0 +1,35 @@
+# /etc/libinput/local-overrides.quirks
+#
+# Local libinput device quirks for 2019 16-inch Apple MacBook Pro (MacBookPro16,1)
+# running Ubuntu 26.04 LTS (GNOME Wayland, linux-t2).
+#
+# Target path on live system: /etc/libinput/local-overrides.quirks
+# Important: GNOME Shell / Mutter reads libinput quirks at session startup.
+# You MUST log out and log back in (or reboot) after installing or editing
+# this file for changes to take effect.
+
+# 1. Restore Disable-While-Typing (DWT) when using keyd (keyd.rvaiya)
+# keyd grabs the internal Apple keyboard and re-emits events via a virtual
+# uinput device ("keyd virtual keyboard", 0fac:0ade). Without this quirk,
+# libinput classifies it as an external keyboard and never triggers DWT.
+[Keyd Virtual Keyboard]
+MatchUdevType=keyboard
+MatchName=keyd virtual keyboard
+AttrKeyboardIntegration=internal
+
+# 2. Override legacy [Apple Touchpads USB] fallback for MacBookPro16,1 (05AC:0340)
+# Upstream /usr/share/libinput/50-system-apple.quirks (libinput 1.31.1) has no
+# entry for 05AC:0340, falling back to generic non-Force-Touch USB thresholds
+# (AttrSizeHint=104x75, AttrTouchSizeRange=150:130, AttrPalmSizeThreshold=1600,
+# no thumb or palm pressure thresholds). Apply Force Touch / Magic Trackpad v2
+# (05AC:0265) sensitivity and palm/thumb rejection parameters with exact 160x100mm size.
+[Apple Internal Trackpad (MacBookPro16,1)]
+MatchUdevType=touchpad
+MatchBus=usb
+MatchVendor=0x05AC
+MatchProduct=0x0340
+AttrSizeHint=160x100
+AttrTouchSizeRange=20:10
+AttrPalmSizeThreshold=900
+AttrThumbSizeThreshold=800
+AttrPalmPressureThreshold=190

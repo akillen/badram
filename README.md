@@ -70,8 +70,15 @@ This repository maintains the scripts, documentation, and operational logs for r
 * **Documentation:** [`keyfix/keyd-mac-keys.md`](keyfix/keyd-mac-keys.md); config copy [`keyfix/default.conf`](keyfix/default.conf) (live: `/etc/keyd/default.conf`).
 * **Summary:** Swaps Ctrl/Cmd and adds Mac-style cursor, tab and app-switch bindings. Ubuntu installs the binary as `keyd.rvaiya`, not `keyd`.
 
-### 7. Utility Scripts
+### 7. [`touchpadfix/`](touchpadfix/) — Trackpad Palm Rejection, Tap Tuning & keyd DWT Fix
+* **Documentation:** [`touchpadfix/Touchpad-Tuning-Handover.md`](touchpadfix/Touchpad-Tuning-Handover.md)
+* **Quirks File:** [`touchpadfix/local-overrides.quirks`](touchpadfix/local-overrides.quirks) (live: `/etc/libinput/local-overrides.quirks`)
+* **Setup/Revert Script:** [`touchpadfix/apply-touchpad-fix.sh`](touchpadfix/apply-touchpad-fix.sh)
+* **Summary:** Restores Disable-While-Typing (DWT) broken by `keyd`'s virtual keyboard (`AttrKeyboardIntegration=internal`), overrides legacy `[Apple Touchpads USB]` quirks with Force Touch (`05ac:0340` / `hid_magicmouse`) palm/thumb/touch-size thresholds, and configures GNOME touchpad settings (`tap-to-click=true`, `tap-and-drag=false`, `click-method='fingers'`).
+
+### 8. Utility Scripts
 * **[`battery-limit`](battery-limit)** — Script to detect and configure charge stop thresholds under `/sys/class/power_supply/`.
 * **[`fix-t2-usb-pm.sh`](fix-t2-usb-pm.sh)** — Top-level runner for `pmfix/apply-t2-pm-fix.sh`.
 * **[`fix-t2-audio.sh`](fix-t2-audio.sh)** — Top-level runner for `audiofix/apply-audio-fix.sh`.
 * **[`fix-graphics-and-grub.sh`](fix-graphics-and-grub.sh)** — Top-level runner for fixing GRUB timeout/font and protecting AMD dGPU from ASPM/powertop crashes.
+* **[`fix-t2-touchpad.sh`](fix-t2-touchpad.sh)** — Top-level runner for `touchpadfix/apply-touchpad-fix.sh`.

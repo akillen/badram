@@ -35,8 +35,10 @@ It is **not** a standalone software product. Instead, it serves as institutional
 | [`audiofix/`](audiofix/) | **Audio & Mic DSP** | [`Audio-DSP-Handover.md`](audiofix/Audio-DSP-Handover.md), [`apply-audio-fix.sh`](audiofix/apply-audio-fix.sh), and [`revert-audio-fix.sh`](audiofix/revert-audio-fix.sh). Configures PipeWire/WirePlumber 6-speaker crossover FIR filters, virtual bass, woofer limiters, and 3-mic beamforming. |
 | [`graphics fix.md`](graphics%20fix.md) | **GPU & GRUB Menu** | Root cause analysis and documentation for [`fix-graphics-and-grub.sh`](fix-graphics-and-grub.sh). Protects the AMD dGPU from ASPM/powertop hangs and configures the 28pt high-DPI GRUB boot menu. |
 | [`kernel-updates.md`](kernel-updates.md) | **Kernel Updates & Holds** | Documents the `linux-t2` metapackage hold (`apt-mark hold linux-t2`), removal of the broken `snd_hda_macbookpro` DKMS hook, manual kernel upgrade steps, and GRUB kernel rollback procedures. |
+| [`keyfix/`](keyfix/) | **Mac Key Mappings** | [`keyd-mac-keys.md`](keyfix/keyd-mac-keys.md) & [`default.conf`](keyfix/default.conf). Swaps Ctrl/Cmd via `keyd` (`keyd.rvaiya`) and adds Mac-style cursor, tab, and app-switch bindings. |
+| [`touchpadfix/`](touchpadfix/) | **Trackpad & DWT Tuning** | [`Touchpad-Tuning-Handover.md`](touchpadfix/Touchpad-Tuning-Handover.md), [`local-overrides.quirks`](touchpadfix/local-overrides.quirks), & [`apply-touchpad-fix.sh`](touchpadfix/apply-touchpad-fix.sh). Restores `keyd` Disable-While-Typing, sets Force Touch palm/thumb quirks (`05ac:0340`), and tunes GNOME touchpad settings. |
 | [`battery-limit`](battery-limit) | **Battery Health** | CLI utility to inspect and set battery charge stop thresholds via `/sys/class/power_supply/`. |
-| `fix-*.sh` | **Top-Level Runners** | Convenience wrapper scripts at the repo root (`fix-t2-usb-pm.sh`, `fix-t2-audio.sh`, `fix-graphics-and-grub.sh`). |
+| `fix-*.sh` | **Top-Level Runners** | Convenience wrapper scripts at the repo root (`fix-t2-usb-pm.sh`, `fix-t2-audio.sh`, `fix-graphics-and-grub.sh`, `fix-t2-touchpad.sh`). |
 
 ---
 
@@ -49,4 +51,5 @@ When inspecting or comparing the live Ubuntu installation against this repositor
 * **T2 USB Power Rules:** `/etc/tlp.d/01-t2.conf` and `/etc/udev/rules.d/90-apple-t2-usb-pm.rules`
 * **Discrete GPU Control:** `/etc/systemd/system/amdgpu-off.service` and `dgpu-on` / `dgpu-off` / `dgpu-status` aliases in `~/.bashrc`
 * **Audio DSP Configs:** `/usr/share/pipewire/devices/apple-t2/`, `/usr/share/wireplumber/wireplumber.conf.d/99-t2-dsp.conf`, and `/etc/systemd/system/t2-audio-hardware-volume.service`
+* **Touchpad & DWT Quirks:** `/etc/libinput/local-overrides.quirks` (libinput DWT & trackpad quirks)
 * **APT Repositories & Holds:** `/etc/apt/sources.list.d/t2.list` and `apt-mark showhold` (currently holding `linux-t2`)

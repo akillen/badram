@@ -15,6 +15,7 @@ sudo keyd.rvaiya reload        # after any config edit
 * **Binary is `keyd.rvaiya`, not `keyd`.** Ubuntu's package (2.5.0-5) renames it to avoid a name conflict, so `sudo keyd reload` gives "command not found". Use `sudo keyd.rvaiya reload|monitor` (or `systemctl restart keyd`). A shell alias does not carry through `sudo`.
 * `[ids] *` matches all keyboards (fine for the T2 internal keyboard). Use `sudo keyd.rvaiya monitor` to find a specific device ID if needed.
 * The config swaps Ctrl and Meta (Super): the Cmd key (Super) acts as Ctrl, Ctrl acts as Super.
+* **`keyd virtual keyboard` breaks touchpad Disable-While-Typing (DWT).** `libinput` treats `keyd`'s uinput device (`keyd virtual keyboard`) as an external USB keyboard, which silently disables DWT unless `AttrKeyboardIntegration=internal` is installed via [`../touchpadfix/local-overrides.quirks`](../touchpadfix/local-overrides.quirks) (`sudo ./fix-t2-touchpad.sh`).
 
 ## Mappings (Cmd = physical key next to space)
 | Combo | Result |
