@@ -22,14 +22,17 @@ AttrKeyboardIntegration=internal
 # entry for 05AC:0340, falling back to generic non-Force-Touch USB thresholds
 # (AttrSizeHint=104x75, AttrTouchSizeRange=150:130, AttrPalmSizeThreshold=1600,
 # no thumb or palm pressure thresholds). Apply Force Touch / Magic Trackpad v2
-# (05AC:0265) sensitivity and palm/thumb rejection parameters with exact 160x100mm size.
+# (05AC:0265) palm/thumb rejection parameters with exact 160x100mm size, plus
+# AttrTouchSizeRange=160:120 empirically calibrated on this 05ac:0340 sensor
+# (stray brushes 68-90, intentional touches 326-560 major / 662-740 minor,
+# palms 960-1068).
 [Apple Internal Trackpad (MacBookPro16,1)]
 MatchUdevType=touchpad
 MatchBus=usb
 MatchVendor=0x05AC
 MatchProduct=0x0340
 AttrSizeHint=160x100
-AttrTouchSizeRange=20:10
+AttrTouchSizeRange=160:120
 AttrPalmSizeThreshold=900
 AttrThumbSizeThreshold=800
 AttrPalmPressureThreshold=190

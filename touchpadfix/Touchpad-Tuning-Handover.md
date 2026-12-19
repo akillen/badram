@@ -51,7 +51,7 @@ MatchBus=usb
 MatchVendor=0x05AC
 MatchProduct=0x0340
 AttrSizeHint=160x100
-AttrTouchSizeRange=20:10
+AttrTouchSizeRange=160:120
 AttrPalmSizeThreshold=900
 AttrThumbSizeThreshold=800
 AttrPalmPressureThreshold=190
@@ -86,7 +86,7 @@ AttrPalmPressureThreshold=190
    Replace `event16` / `event17` if your event numbers differ (check `/proc/bus/input/devices`):
    ```bash
    sudo libinput quirks list /dev/input/event17   # keyd virtual keyboard -> AttrKeyboardIntegration=internal
-   sudo libinput quirks list /dev/input/event16   # Apple Internal Trackpad -> 160x100, 20:10, 900, 800, 190
+   sudo libinput quirks list /dev/input/event16   # Apple Internal Trackpad -> 160x100, 160:120, 900, 800, 190
    ```
 
 4. **Verify Disable-While-Typing (DWT) live:**
@@ -116,6 +116,19 @@ If palm or thumb rejection still feels too loose or too aggressive for your hand
   ```
 
 Remember to **log out and log back in** after any edit to `/etc/libinput/local-overrides.quirks`.
+
+### Empirical Calibration Log (2026-12-18)
+
+Measured directly on the live `MacBookPro16,1` (`05ac:0340`, `/dev/input/event16`) via `sudo libinput measure touch-size /dev/input/event16`:
+
+* **Stray light brushes (8 samples):** `major` peak `68–90`, `minor` peak `46–56`
+* **Normal intentional finger touches (10 samples):** `major` peak `326–560`, `minor` peak `662–740`
+* **Overt palm contacts (3 samples):** `major` peak `960–1068`, `minor` peak `552–692`
+
+**Why `AttrTouchSizeRange` was changed from `20:10` to `160:120`:**
+* The `20:10` range inherited from Magic Trackpad v2 (`05AC:0265`) effectively disabled light-touch filtering on this `05ac:0340` sensor, allowing all `68–90` stray brushes to register as active touches and producing `Touch jump detected and discarded` warnings in `journalctl`.
+* Raising `AttrTouchSizeRange=160:120` places the touch-down floor (~`1.8×` above the `90` stray-brush ceiling and less than half of the `326` intentional minimum) cleanly between noise and intentional contact, with a 40-unit hysteresis release (`120`) to prevent light glides from dropping or chattering.
+* `AttrPalmSizeThreshold=900` and `AttrThumbSizeThreshold=800` remain ideal (intentional `minor` peaked at `740`, while overt palms measured `960–1068`).
 
 ---
 
