@@ -1,0 +1,15 @@
+[Unit]
+Description=Apple T2 MacBook Pro Fan & Thermal Control (macsmc_hwmon)
+After=systemd-modules-load.service multi-user.target
+
+[Service]
+Type=simple
+ExecStartPre=/bin/sh -c 'if [ -w /sys/module/macsmc_hwmon/parameters/fan_control ]; then echo Y > /sys/module/macsmc_hwmon/parameters/fan_control; fi'
+ExecStart=/usr/local/sbin/t2-fan-control
+ExecReload=/bin/kill -HUP $MAINPID
+ExecStopPost=-/usr/local/sbin/t2-fan-control --release
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

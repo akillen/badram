@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# t2-fan - CLI helper for Apple T2 macsmc_hwmon thermal/fan control
+# Installed to /usr/local/bin/t2-fan
+# ==============================================================================
+set -euo pipefail
+
+DAEMON_BIN="/usr/local/sbin/t2-fan-control"
+CONFIG_FILE="/etc/t2-fan-control.conf"
+SERVICE_NAME="t2-fan-control.service"
+
+usage() {
+    cat <<'EOF'
+Usage: t2-fan <command> [args]
+
+Commands:
+  status                         Show live fans, temperatures, power, and active preset (no root needed)
+  watch [sec]                    Refresh status every [sec] seconds (default: 2)
+  mode <balanced|cool|quiet|auto>
+                                 Switch active fan preset (requires root / sudo)
+  -h, --help                     Show this help message and exit
+EOF
+}
+
+require_daemon() {
+    if [[ ! -x "${DAEMON_BIN}" ]]; then
+        echo "Error: ${DAEMON_BIN} is not installed or not executable." >&2
+        echo "Run fanfix/apply-fan-fix.sh (or ./fix-t2-fans.sh) first." >&2
+        exit 1
+    fi
+}
+
+cmd_status() {
+    require_daemon
+    exec "${DAEMON_BIN}" --status
+}
+
+cmd_watch() {
+    local interval="${1:-2}"
+    if [[ ! "${interval}" =~ ^[0-9]+([.][0-9]+)?$ ]] || [[ "${interval}" == "0" ]]; then
+        echo "Error: watch interval must be a positive number (got '${interval}')." >&2
+        exit 1
+    fi
+    require_daemon
+    if command -v watch >/dev/null 2>&1; then
+        exec watch -n "${interval}" "${DAEMON_BIN}" --status
+    fi
+    while true; do
+        clear || true
+        "${DAEMON_BIN}" --status
+        sleep "${interval}"
+    done
+}
+
+update_preset_in_conf() {
+    local new_preset="$1"
+    if [[ ! -f "${CONFIG_FILE}" ]]; then
+        cat > "${CONFIG_FILE}" <<EOF
+# Apple T2 Fan Control Configuration
+PRESET=${new_preset}
+EOF
+        chmod 0644 "${CONFIG_FILE}"
+        return 0
+    fi
+
+    local tmp_file
+    tmp_file="$(mktemp)"
+    awk -v preset="${new_preset}" '
+        BEGIN { updated = 0 }
+        /^[[:space:]]*PRESET[[:space:]]*=/ {
+            if (!updated) {
+                print "PRESET=" preset
+                updated = 1
+                next
+            }
+        }
+        { print }
+        END {
+            if (!updated) {
+                print "PRESET=" preset
+            }
+        }
+    ' "${CONFIG_FILE}" > "${tmp_file}"
+    mv "${tmp_file}" "${CONFIG_FILE}"
+    chmod 0644 "${CONFIG_FILE}"
+}
+
+cmd_mode() {
+    local preset="${1:-}"
+    case "${preset}" in
+        balanced|cool|quiet|auto) ;;
+        *)
+            echo "Error: Invalid or missing mode '${preset}'." >&2
+            echo "Valid modes: balanced, cool, quiet, auto" >&2
+            exit 1
+            ;;
+    esac
+
+    if [[ "${EUID}" -ne 0 ]]; then
+        echo "Error: Changing fan mode requires root privileges. Run: sudo t2-fan mode ${preset}" >&2
+        exit 1
+    fi
+
+    require_daemon
+    update_preset_in_conf "${preset}"
+
+    if [[ "${preset}" == "auto" ]]; then
+        systemctl stop "${SERVICE_NAME}" 2>/dev/null || true
+        "${DAEMON_BIN}" --release || true
+        echo "Switched to 'auto' (Apple SMC firmware control restored)."
+    else
+        if systemctl is-active --quiet "${SERVICE_NAME}"; then
+            systemctl reload-or-restart "${SERVICE_NAME}"
+        else
+            systemctl start "${SERVICE_NAME}"
+        fi
+        sleep 1
+        echo "Switched to '${preset}'."
+    fi
+
+    echo
+    "${DAEMON_BIN}" --status
+}
+
+if [[ $# -lt 1 ]]; then
+    usage >&2
+    exit 1
+fi
+
+case "$1" in
+    status)
+        shift
+        if [[ $# -ne 0 ]]; then
+            echo "Error: 'status' takes no arguments." >&2
+            exit 1
+        fi
+        cmd_status
+        ;;
+    watch)
+        shift
+        if [[ $# -gt 1 ]]; then
+            echo "Error: 'watch' accepts at most one [sec] argument." >&2
+            exit 1
+        fi
+        cmd_watch "${1:-2}"
+        ;;
+    mode)
+        shift
+        if [[ $# -ne 1 ]]; then
+            echo "Error: 'mode' requires exactly one preset argument." >&2
+            usage >&2
+            exit 1
+        fi
+        cmd_mode "$1"
+        ;;
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    *)
+        echo "Error: Unknown command '$1'." >&2
+        usage >&2
+        exit 1
+        ;;
+esac

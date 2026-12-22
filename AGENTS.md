@@ -37,8 +37,9 @@ It is **not** a standalone software product. Instead, it serves as institutional
 | [`kernel-updates.md`](kernel-updates.md) | **Kernel Updates & Holds** | Documents the `linux-t2` metapackage hold (`apt-mark hold linux-t2`), removal of the broken `snd_hda_macbookpro` DKMS hook, manual kernel upgrade steps, and GRUB kernel rollback procedures. |
 | [`keyfix/`](keyfix/) | **Mac Key Mappings** | [`keyd-mac-keys.md`](keyfix/keyd-mac-keys.md) & [`default.conf`](keyfix/default.conf). Swaps Ctrl/Cmd via `keyd` (`keyd.rvaiya`) and adds Mac-style cursor, tab, and app-switch bindings. |
 | [`touchpadfix/`](touchpadfix/) | **Trackpad & DWT Tuning** | [`Touchpad-Tuning-Handover.md`](touchpadfix/Touchpad-Tuning-Handover.md), [`local-overrides.quirks`](touchpadfix/local-overrides.quirks), & [`apply-touchpad-fix.sh`](touchpadfix/apply-touchpad-fix.sh). Restores `keyd` Disable-While-Typing, sets Force Touch palm/thumb quirks (`05ac:0340`), and tunes GNOME touchpad settings. |
+| [`fanfix/`](fanfix/) | **Thermal & Fan Control** | [`T2-MacBook-Pro-Thermal-Fan-Handover.md`](fanfix/T2-MacBook-Pro-Thermal-Fan-Handover.md), [`t2-fan-control.py`](fanfix/t2-fan-control.py), [`t2-fan`](fanfix/t2-fan), [`t2-fan-control.conf`](fanfix/t2-fan-control.conf), [`t2-fan-control.service`](fanfix/t2-fan-control.service), [`apply-fan-fix.sh`](fanfix/apply-fan-fix.sh), & [`revert-fan-fix.sh`](fanfix/revert-fan-fix.sh). Unlocks `macsmc_hwmon` `fan_control=1` and drives dual die+skin fan curves (`quiet`/`balanced`/`cool`/`auto`). |
 | [`battery-limit`](battery-limit) | **Battery Health** | CLI utility to inspect and set battery charge stop thresholds via `/sys/class/power_supply/`. |
-| `fix-*.sh` | **Top-Level Runners** | Convenience wrapper scripts at the repo root (`fix-t2-usb-pm.sh`, `fix-t2-audio.sh`, `fix-graphics-and-grub.sh`, `fix-t2-touchpad.sh`). |
+| `fix-*.sh` | **Top-Level Runners** | Convenience wrapper scripts at the repo root (`fix-t2-usb-pm.sh`, `fix-t2-audio.sh`, `fix-graphics-and-grub.sh`, `fix-t2-touchpad.sh`, `fix-t2-fans.sh`). |
 
 ---
 
@@ -52,4 +53,5 @@ When inspecting or comparing the live Ubuntu installation against this repositor
 * **Discrete GPU Control:** `/etc/systemd/system/amdgpu-off.service` and `dgpu-on` / `dgpu-off` / `dgpu-status` aliases in `~/.bashrc`
 * **Audio DSP Configs:** `/usr/share/pipewire/devices/apple-t2/`, `/usr/share/wireplumber/wireplumber.conf.d/99-t2-dsp.conf`, and `/etc/systemd/system/t2-audio-hardware-volume.service`
 * **Touchpad & DWT Quirks:** `/etc/libinput/local-overrides.quirks` (libinput DWT & trackpad quirks)
+* **Thermal & Fan Control (`macsmc_hwmon`):** `/etc/modprobe.d/macsmc-fan.conf`, `/etc/t2-fan-control.conf`, `/usr/local/sbin/t2-fan-control`, `/usr/local/bin/t2-fan`, and `/etc/systemd/system/t2-fan-control.service`
 * **APT Repositories & Holds:** `/etc/apt/sources.list.d/t2.list` and `apt-mark showhold` (currently holding `linux-t2`)

@@ -76,9 +76,19 @@ This repository maintains the scripts, documentation, and operational logs for r
 * **Setup/Revert Script:** [`touchpadfix/apply-touchpad-fix.sh`](touchpadfix/apply-touchpad-fix.sh)
 * **Summary:** Restores Disable-While-Typing (DWT) broken by `keyd`'s virtual keyboard (`AttrKeyboardIntegration=internal`), overrides legacy `[Apple Touchpads USB]` quirks with Force Touch (`05ac:0340` / `hid_magicmouse`) palm/thumb/touch-size thresholds, and configures GNOME touchpad settings (`tap-to-click=true`, `tap-and-drag=false`, `click-method='fingers'`).
 
-### 8. Utility Scripts
+### 8. [`fanfix/`](fanfix/) — Thermal & Fan Control (`macsmc_hwmon`)
+* **Documentation:** [`fanfix/T2-MacBook-Pro-Thermal-Fan-Handover.md`](fanfix/T2-MacBook-Pro-Thermal-Fan-Handover.md)
+* **Setup Script:** [`fanfix/apply-fan-fix.sh`](fanfix/apply-fan-fix.sh) (top-level runner: [`fix-t2-fans.sh`](fix-t2-fans.sh))
+* **Revert Script:** [`fanfix/revert-fan-fix.sh`](fanfix/revert-fan-fix.sh)
+* **Daemon, CLI & Config:** [`fanfix/t2-fan-control.py`](fanfix/t2-fan-control.py) (live: `/usr/local/sbin/t2-fan-control`), [`fanfix/t2-fan`](fanfix/t2-fan) (live: `/usr/local/bin/t2-fan`), [`fanfix/t2-fan-control.conf`](fanfix/t2-fan-control.conf) (live: `/etc/t2-fan-control.conf`), [`fanfix/t2-fan-control.service`](fanfix/t2-fan-control.service) (live: `/etc/systemd/system/t2-fan-control.service`)
+* **Summary:**
+  * Replaces legacy `applesmc` fan daemons (`mbpfan`, `t2fanrd`—incompatible with `7.3.4-3-t2-resolute`'s `macsmc_hwmon`) with a `macsmc_hwmon`-native daemon (`options macsmc_hwmon fan_control=1` in `/etc/modprobe.d/macsmc-fan.conf`).
+  * Compensates for the `~17–19 W` AMD Navi 14 idle thermal load (Retina `mclk` floor when external USB-C display support keeps the dGPU active) using dual die (`TCXC`/`TGDD`) + skin (`Ts0S`/`Ts1S`) curves (`balanced`, `cool`, `quiet`, `auto`), EMA smoothing, asymmetric ramp limits, and safe SMC auto-release on stop.
+
+### 9. Utility Scripts
 * **[`battery-limit`](battery-limit)** — Script to detect and configure charge stop thresholds under `/sys/class/power_supply/`.
 * **[`fix-t2-usb-pm.sh`](fix-t2-usb-pm.sh)** — Top-level runner for `pmfix/apply-t2-pm-fix.sh`.
 * **[`fix-t2-audio.sh`](fix-t2-audio.sh)** — Top-level runner for `audiofix/apply-audio-fix.sh`.
 * **[`fix-graphics-and-grub.sh`](fix-graphics-and-grub.sh)** — Top-level runner for fixing GRUB timeout/font and protecting AMD dGPU from ASPM/powertop crashes.
 * **[`fix-t2-touchpad.sh`](fix-t2-touchpad.sh)** — Top-level runner for `touchpadfix/apply-touchpad-fix.sh`.
+* **[`fix-t2-fans.sh`](fix-t2-fans.sh)** — Top-level runner for `fanfix/apply-fan-fix.sh`.
